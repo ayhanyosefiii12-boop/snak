@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Snake Arena</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:linear-gradient(145deg,#17243a,#263b58);font-family:Tahoma,Arial;color:#fff;display:flex;justify-content:center;min-height:100vh;touch-action:manipulation}
+.wrap{width:min(100vw,520px);padding:16px 15px 20px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between}.brand{font-size:23px;font-weight:900;letter-spacing:.5px;color:#ffe36e;text-shadow:0 3px #a95d39}.pill{background:#ffffff18;border:1px solid #ffffff25;border-radius:14px;padding:8px 13px;font-weight:bold}
+.stats{display:flex;justify-content:space-between;gap:8px}.stat{flex:1;text-align:center;background:#ffffff14;border:1px solid #ffffff20;border-radius:15px;padding:9px}.stat small{display:block;color:#b9c9de;font-size:11px;margin-bottom:4px}.stat b{font-size:20px;color:#fff}
+.boardbox{position:relative;background:#f8e9b9;padding:9px;border-radius:23px;box-shadow:0 9px 0 #b88755,0 16px 30px #0005}.board{width:100%;aspect-ratio:1/1;display:block;border-radius:15px;background:#d8f0bd;touch-action:none}
+.overlay{position:absolute;inset:9px;border-radius:15px;background:#18263bdc;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:20px}.overlay h2{margin:0;color:#ffe36e;font-size:28px}.overlay p{margin:0;color:#e3edf8;line-height:1.8}
+button{border:0;border-radius:15px;background:#ffca4b;color:#50301a;font-weight:900;font-size:17px;padding:12px 23px;box-shadow:0 4px #d58b32;cursor:pointer}.secondary{background:#8ee5b4;box-shadow:0 4px #4ba979}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:48px 48px;gap:7px;max-width:230px;margin:2px auto 0}.controls button{padding:0;font-size:22px;border-radius:13px;background:#ffffff24;color:#fff;box-shadow:0 3px #0e1a2a;border:1px solid #ffffff2b}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
+.hint{text-align:center;color:#c5d3e4;font-size:11px}
+</style></head>
+<body><main class="wrap">
+<header><div class="brand">🐍 SNAKE ARENA</div><div class="pill">نسخه آزمایشی ۰٫۱</div></header>
+<section class="stats"><div class="stat"><small>امتیاز</small><b id="score">۰</b></div><div class="stat"><small>رکورد این اجرا</small><b id="best">۰</b></div><div class="stat"><small>سرعت</small><b id="speed">۱</b></div></section>
+<div class="boardbox"><canvas id="board" class="board" width="600" height="600"></canvas><div class="overlay" id="overlay"><h2 id="ovTitle">آماده‌ای؟</h2><p id="ovText">سیب‌ها را بخور، بزرگ‌تر شو و به دیوار یا بدنت برخورد نکن!</p><button id="start">شروع بازی</button></div></div>
+<div class="controls"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
+<div class="hint">با کلیدهای جهت‌دار یا دکمه‌های لمسی بازی کن.</div>
+</main>
+<script>
+const canvas=document.getElementById('board'),ctx=canvas.getContext('2d'),N=20,C=30;
+let snake,dir,next,apple,score,best=0,timer=null,alive=false,paused=false,step=145;
+const overlay=document.getElementById('overlay'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),speedEl=document.getElementById('speed');
+const fa=n=>String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};next={...dir};score=0;step=145;spawn();draw();updateStats();}
+function spawn(){let p;do{p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(s=>s.x===p.x&&s.y===p.y));apple=p;}
+function updateStats(){scoreEl.textContent=fa(score);bestEl.textContent=fa(best);speedEl.textContent=fa(1+Math.floor(score/5));}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+function draw(){
+ ctx.clearRect(0,0,600,600);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){rounded(x*C+1,y*C+1,C-2,C-2,5,(x+y)%2?'#d4ecb5':'#dff3c8');}
+ // apple
+ const ax=apple.x*C+C/2, ay=apple.y*C+C/2;
+ ctx.fillStyle='#ed4b55';ctx.beginPath();ctx.arc(ax,ay+2,11,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#a92f42';ctx.beginPath();ctx.arc(ax-4,ay-3,3,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#6b9b45';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ax,ay-8);ctx.quadraticCurveTo(ax+2,ay-17,ax+9,ay-15);ctx.stroke();
+ snake.forEach((s,i)=>{const x=s.x*C,y=s.y*C;rounded(x+2,y+2,C-4,C-4,9,i===0?'#239c70':'#42c98c');if(i===0){ctx.fillStyle='#fff';let ex=x+ (dir.x===1?21:dir.x===-1?9:dir.x===0?10:0), ey=y+(dir.y===1?21:dir.y===-1?9:dir.y===0?9:0);ctx.beginPath();ctx.arc(ex,ey,3.8,0,7);ctx.arc(ex+(dir.x===0?10:0),ey+(dir.y===0?10:0),3.8,0,7);ctx.fill();ctx.fillStyle='#183d39';ctx.beginPath();ctx.arc(ex+dir.x,ey+dir.y,1.8,0,7);ctx.fill();}});
+}
+function tick(){if(!alive||paused)return;dir=next;const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(s=>s.x===h.x&&s.y===h.y)){end();return;}snake.unshift(h);if(h.x===apple.x&&h.y===apple.y){score++;best=Math.max(best,score);if(score%5===0)step=Math.max(65,step-8);spawn();updateStats();clearInterval(timer);timer=setInterval(tick,step);}else snake.pop();draw();}
+function start(){reset();alive=true;paused=false;overlay.style.display='none';clearInterval(timer);timer=setInterval(tick,step);}
+function end(){alive=false;clearInterval(timer);document.getElementById('ovTitle').textContent='پایان بازی!';document.getElementById('ovText').textContent='امتیاز تو: '+fa(score)+' — دوباره تلاش کن و رکوردت را بهتر کن.';document.getElementById('start').textContent='شروع دوباره';overlay.style.display='flex';}
+function setDir(d){const m={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}[d];if(m&&!(m.x===-dir.x&&m.y===-dir.y))next=m;}
+document.getElementById('start').onclick=start;
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setDir(b.dataset.dir)}));
+document.addEventListener('keydown',e=>{const k={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'}[e.key];if(k){e.preventDefault();setDir(k)}if(e.key===' '&&alive){paused=!paused;document.getElementById('ovTitle').textContent=paused?'توقف':'ادامه';document.getElementById('ovText').textContent=paused?'برای ادامه دکمه زیر را بزن.':'';document.getElementById('start').textContent=paused?'ادامه':'شروع';overlay.style.display=paused?'flex':'none';if(!paused)timer=setInterval(tick,step);else clearInterval(timer);}});
+let sx=0,sy=0;canvas.addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});canvas.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))>20)setDir(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))},{passive:true});
+window.pauseGame=()=>{if(alive){paused=true;clearInterval(timer);}};
+reset();
+</script></body></html>
